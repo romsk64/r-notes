@@ -4,8 +4,8 @@ endif
 "syntax clear
 
 " Заголовки
-syntax match rtmfHeader /^\(=\+\)\s.\+\s\1$/
-syntax match rtmfHeader /^\(\~\+\)\s.\+\s\1$/
+syntax match rtmfHeader /\(=\+\)\s.\+\s\1$/
+syntax match rtmfHeader /\(\~\+\)\s.\+\s\1$/
 highlight default link rtmfHeader Title
 
 " Списки
@@ -32,11 +32,13 @@ highlight default link rtmfLink Underlined
 highlight default link rtmfLinkAnchor Debug
 
 " Текст
-syntax region rtmfBoldItalic start=/\*\*\*/ end=/\*\*\*/
-syntax region rtmfBold start=/\*\*/ end=/\*\*/
-syntax region rtmfItalic start=/\*/ end=/\*/
+"syntax region rtmfBoldItalic start=/\*\*\*/ end=/\*\*\*/
+"syntax region rtmfBold start=/\*\*/ end=/\*\*/
+"syntax region rtmfItalic start=/\*/ end=/\*/
+syntax region rtmfItalic start=/_/ end=/_/
+syntax region rtmfBold start=/\*/ end=/\*/
 syntax region rtmfMono start=/`/ end=/`/
-highlight rtmfBoldItalic cterm=bold,italic gui=bold,italic
+"highlight rtmfBoldItalic cterm=bold,italic gui=bold,italic
 highlight rtmfBold cterm=bold gui=bold
 highlight rtmfItalic cterm=italic gui=italic
 highlight default link rtmfMono Macro
