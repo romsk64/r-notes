@@ -1,1 +1,3 @@
 *.exe
+pdfio-*/
+zlib-*/
