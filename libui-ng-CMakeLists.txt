@@ -1,0 +1,148 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(libui-ng
+    VERSION 0.1.0
+    DESCRIPTION "Simple and portable GUI library in C that uses the native GUI technologies of each platform"
+    LANGUAGES C CXX
+)
+
+# Опции сборки (аналогично meson_options.txt)
+option(BUILD_SHARED_LIBS "Build libui-ng as a shared library" ON)
+option(LIBUI_BUILD_EXAMPLES "Build example applications" OFF)
+
+# Включаем Objective-C на macOS
+if(APPLE)
+    enable_language(OBJC)
+endif()
+
+# Общие исходники для всех платформ
+file(GLOB LIBUI_COMMON_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/common/*.c"
+)
+
+# Платформозависимые исходники и настройки
+if(WIN32)
+    file(GLOB LIBUI_PLATFORM_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/windows/*.cpp"
+    )
+elseif(APPLE)
+    file(GLOB LIBUI_PLATFORM_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/darwin/*.m"
+    )
+elseif(UNIX)
+    file(GLOB LIBUI_PLATFORM_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/unix/*.c"
+    )
+else()
+    message(FATAL_ERROR "Unsupported platform for libui-ng")
+endif()
+
+# Без старых вещей
+list(FILTER LIBUI_COMMON_SOURCES EXCLUDE REGEX ".*/OLD_.*\\.c$")
+list(FILTER LIBUI_PLATFORM_SOURCES EXCLUDE REGEX ".*/OLD_.*\\.(c|cpp|m)$")
+
+# Определяем цель сборки библиотеки
+add_library(ui ${LIBUI_COMMON_SOURCES} ${LIBUI_PLATFORM_SOURCES})
+add_library(libui-ng::ui ALIAS ui)
+
+# Настройка стандартов языков
+set_target_properties(ui PROPERTIES
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    CXX_STANDARD 11
+    CXX_STANDARD_REQUIRED ON
+    OUTPUT_NAME "ui"
+)
+
+# Публичные и приватные директории заголовочных файлов
+target_include_directories(ui
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+
+# Платформенные зависимости и макросы компиляции
+if(WIN32)
+    target_compile_definitions(ui PRIVATE
+        _UNICODE
+        UNICODE
+        _CRT_SECURE_NO_WARNINGS
+    )
+    if(BUILD_SHARED_LIBS)
+        target_compile_definitions(ui PRIVATE libui_EXPORTS)
+    else()
+        target_compile_definitions(ui PUBLIC _UI_STATIC)
+    endif()
+
+    target_link_libraries(ui PRIVATE
+        user32
+        kernel32
+        gdi32
+        comctl32
+        uxtheme
+        msimg32
+        comdlg32
+        d2d1
+        dwrite
+        ole32
+        oleaut32
+        oleacc
+        uuid
+        windowscodecs
+    )
+
+elseif(APPLE)
+    target_compile_options(ui PRIVATE -fobjc-arc)
+    target_link_libraries(ui PUBLIC
+        "-framework Cocoa"
+    )
+
+elseif(UNIX)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+
+    target_link_libraries(ui PRIVATE
+        PkgConfig::GTK3
+        pthread
+        m
+        dl
+    )
+endif()
+
+# Правила установки (cmake --install)
+include(GNUInstallDirs)
+
+install(TARGETS ui
+    EXPORT libui-ngTargets
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui_windows.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui_unix.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui_darwin.h"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    OPTIONAL
+)
+
+# Сборка официальных примеров из папки examples/ (если включено)
+if(LIBUI_BUILD_EXAMPLES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples")
+    file(GLOB EXAMPLE_DIRS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/examples" "${CMAKE_CURRENT_SOURCE_DIR}/examples/*")
+    foreach(DIR ${EXAMPLE_DIRS})
+        if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/examples/${DIR}")
+            file(GLOB EX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/examples/${DIR}/*.c")
+            if(EX_SOURCES)
+                add_executable(example_${DIR} ${EX_SOURCES})
+                target_link_libraries(example_${DIR} PRIVATE libui-ng::ui)
+                if(WIN32)
+                    set_target_properties(example_${DIR} PROPERTIES WIN32_EXECUTABLE TRUE)
+                endif()
+            endif()
+        endif()
+    endforeach()
+endif()

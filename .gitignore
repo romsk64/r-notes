@@ -1,3 +1,5 @@
 *.exe
-pdfio-*/
-zlib-*/
+*.dll
+*.so
+pdfio-*/*
+zlib-*/*
