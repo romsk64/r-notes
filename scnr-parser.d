@@ -44,6 +44,10 @@ static this() {
             language = Languages.englishUnatedStates;
         }
     }
+
+    else {
+        language = Languages.englishUnatedStates;
+    }
 }
 
 
@@ -70,14 +74,18 @@ int processingFileVSCNR(const(char)[] fileContent) {
 
     for (size_t i = 0; i < fileContent.length; i++) {
         if (fileContent[i] == '[' && !isInName) {
-            i--;
+            if (i) {
+                i--;
+            }
 
             if (fileContent[i] != '\\') {
                 nameStartIndex = i + 1;
                 isInName = true;
             }
 
-            i++;
+            if (i) {
+                i++;
+            }
         }
 
         else if (fileContent[i] == ']' && isInName) {

@@ -2,6 +2,9 @@
 ; программа для счета количества символов, слов и размера текста
 ;
 ; NASM, Windows
+;
+; В последний раз изменено: romsk64, 12.12.2026
+
 
 ; макрос SYSTEM - отображает систему и архитектуру
 ; 1 - Windows x86-64
@@ -46,49 +49,54 @@ section .bss
 
 section .text
 _wc_strlen:     ; uint64_t _wc_strlen(const char *argv, uint32_t mode)
-    ; в %rdx режим - 0 - normal, 1 - SSE3
-    cmp rcx, 0
-    jz _wc_strlen.err_exit
+                                        ; в %rdx режим - 0 - normal, 1 - SSE3
+    cmp        rcx, 0
+    jz         _wc_strlen.err_exit
 
-    xor r10, r10 ; счетчик, его инициализация
+    xor        r10, r10                 ; счетчик, его инициализация
 
-    cmp rdx, MODE_NORMAL
-    jz _wc_strlen.main_cycle ; если нормальный режим
-    cmp rdx, MODE_SSE3
-    jz _wc_strlen.err_exit ; если режим SSE (не реализовано)
-    jnz _wc_strlen.err_exit ; иначе выход
+    cmp        rdx, MODE_NORMAL
+    jz         _wc_strlen.main_cycle    ; если нормальный режим
+    cmp        rdx, MODE_SSE3
+    jz         _wc_strlen.err_exit      ; если режим SSE (не реализовано)
+    jnz        _wc_strlen.err_exit      ; иначе выход
 
-_wc_strlen.main_cycle
-    cmp byte[rcx], 0
-    jz _wc_strlen.main_cycle.exit
+_wc_strlen.main_cycle:
+    cmp        byte [rcx], 0
+    jz         _wc_strlen.main_cycle.exit
 
-    inc rcx
-    inc r10
-    jmp _wc_strlen.main_cycle
+    inc        rcx
+    inc        r10
+    jmp        _wc_strlen.main_cycle
 
 _wc_strlen.main_cycle.exit:
-    mov rax, r10
+    mov        rax, r10
     ret
 
 _wc_strlen.err_exit:
-    xor rax, rax
+    xor        rax, rax
     ret
 
 
-_wc_print:      ; int _wc_print(char *argv)
-    sub rsp, 40 ; аллокация стека под shadow space + 8 байт под аргумент 5 (ReadFile)
+_wc_print:      ; int _wc_print(HANDLE hOut, char *string)
+    sub        rsp, 40                  ; аллокация стека под shadow space
+                                        ;     + 8 байт под аргумент 5 (ReadFile)
 
-    mov rcx, STD_OUTPUT_HANDLE
-    call GetStdHandle ; %rax = GetStdHandle(STD_OUTPUT_HANDLE)
+                                        ; короче rcx и rdx уже заполнены
+                                        ;            hOut и char *string
+                                        ; r8 тоже
+    call       WriteFile
+                                        ; хотя нахера оно надо?правильно,незачем
 
-    mov rcx, rax ; перемещение хендла вывода в аргумент 1
-    mov rdx,
-    ReadFile
 
+_start:         ; int main(int argc, wchar_t *argv[])
+    sub        rsp, 40
+    call       GetCommandLineW
+    mov        rcx, rax
 
-_start:         ; int main(int argc, char *argv[])
-    mov rcx, 0
-    call ExitProcess
+    call       CommandLineToArgvW
+    xor        rcx, rcx
+    call       ExitProcess
 
 
 %elif MACRO_SYSTEM == 2
