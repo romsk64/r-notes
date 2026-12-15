@@ -51,13 +51,16 @@ static this() {
 }
 
 
-char[] saveName(const(char)[] name) {
+char[] processingNameVSCNR(const(char)[] name) {
     char[] processedName = new char[]((name.length + 15u) & ~15u);
 
     for (size_t i = 0, j = 0; i < name.length; i++) {
         if (name[i] == '\\') {
             i++;
 
+            processedName[j] = name[i];
+        }
+        else {
             processedName[j] = name[i];
         }
 
@@ -67,10 +70,11 @@ char[] saveName(const(char)[] name) {
     return processedName;
 }
 
-int processingFileVSCNR(const(char)[] fileContent) {
+char[][] gettingNamesVSCNR(const(char)[] fileContent) {
     bool isInName = false;
     ulong nameStartIndex = -1;
     ulong nameEndIndex = -1;
+    char[][] names = new char[][]();
 
     for (size_t i = 0; i < fileContent.length; i++) {
         if (fileContent[i] == '[' && !isInName) {
@@ -89,16 +93,28 @@ int processingFileVSCNR(const(char)[] fileContent) {
         }
 
         else if (fileContent[i] == ']' && isInName) {
-            i--;
+            if (i) {
+                i--;
+            }
 
             if (fileContent[i] != '\\') {
                 nameEndIndex = i + 0;
                 isInName = false;
 
-                /* names[...] = saveName(
-                   fileContent[nameStartIndex..nameEndIndex]
-                ); */
-                // продолжить потом короче
+                names ~= processingNameVSCNR(
+                    fileContent[nameStartIndex..nameEndIndex]
+                );
+            }
+
+            if (i) {
+                i++;
+            }
+        }
+    }
+
+    return names;
+}
+
 
 int main(string[] args) {
     if (args.length == 1) {
@@ -128,7 +144,7 @@ int main(string[] args) {
                 "S|standard", "Standard choosing (vscnr/rtmf)", &standard,
                 "o|output", "Result filename", &outFilename,
                 "s|source", "Source filename", &filename,
-                "m|mode", "Working Mode", &workingMode,
+                "m|mode", "Working Mode (text/notes/structure)", &workingMode,
                 "|debug-mode", "Debug messages writing", &enabledDebugMode
             );
 
