@@ -49,25 +49,41 @@ _utf16_to_utf8:
         test    r8, r8
         jz      .errNP
 
-        ; сохранение регистров
-        push    rbx
-        push    rdi
+        push    rbx                     ; сохранение регистра rbx
 
-        mov     rdi, rcx
-        mov     rcx, 0
+        mov     r10, 0                  ; счетчик
+                                        ; а r11 - переменная written
 
-.loop:  cmp     rcx, r9
+.loop:  cmp     r10, r9
         jnl     .exit
-        mov     bx, [rdi + rcx]
+        movzx   rbx, word [r8 + r10]    ; code point, utf32
+        inc     r10
 
-        ; доделать
+        cmp     rbx, 0xD800             ; проверка на суррогатную пару
+        jl      .lns                    ; loop -> no surrogate
+        cmp     rbx, 0xDBFF
+        jg      .lns
 
-.exit:  mov     rax, ; out
-        pop     rdi
-        pop     rbx
+        cmp     r10, r9
+        jge     .lse                    ; loop -> surrogate -> else
+        cmp     word [r8 + r10], 0xDC00
+        jl      .lse
+        cmp     word [r8 + r10], 0xDFFF
+        jg      .lse
+
+.lse:   ; доделать
+
+.lns:   cmp     rbx, 0xDC00
+        jl      .lcp1
+        cmp     rbx, 0xDFFF
+        jg      .lcp1
+        mov     rbx, 0xFFFD             ; одинокий младший суррогат
+
+.lcp1:  cmp     rbx, 0x80
+        jge     .lcp2
+
+
+.exit:  mov     rax, r11                ; written
         ret
-.errNP: pop     rdi
-        pop     rbx
-        ; mov     rax, 1
-        xor     rax, rax
+.errNP: xor     rax, rax
         ret
